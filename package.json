@@ -1,0 +1,47 @@
+{
+  "name": "@hzhili/dev-flow-skills",
+  "version": "1.0.0",
+  "description": "面向编码智能体的显式开发工作流 Skill 包",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hzhili/dev-flow-skills.git"
+  },
+  "homepage": "https://github.com/hzhili/dev-flow-skills",
+  "bugs": {
+    "url": "https://github.com/hzhili/dev-flow-skills/issues"
+  },
+  "keywords": [
+    "agent",
+    "skills",
+    "workflow",
+    "spec-driven-development",
+    "test-driven-development"
+  ],
+  "type": "module",
+  "bin": {
+    "dev-flow": "./scripts/flow.js",
+    "dev-flow-install": "./scripts/install/cli.js"
+  },
+  "files": [
+    "skills",
+    "core",
+    "stages",
+    "templates",
+    "checklists",
+    "agents",
+    "preferences",
+    "scripts",
+    "package.json",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/install/build.js",
+    "build:check": "node scripts/install/build.js --check",
+    "prepack": "node scripts/install/build.js --check --quiet",
+    "test": "node --test scripts/validation/tests/archive.test.js scripts/validation/tests/resume.test.js",
+    "test:skills": "node scripts/install/build.js --check"
+  },
+  "engines": {
+    "node": ">=22.20.0"
+  }
+}
