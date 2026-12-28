@@ -6,8 +6,14 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { execute, parseArgs } from "../../routes/cli.js";
-import { readText, writeText } from "../../utils/files.js";
+import {
+  execute,
+  parseArgs,
+} from "../../../skills/dev-flow/scripts/routes/cli.js";
+import {
+  readText,
+  writeText,
+} from "../../../skills/dev-flow/scripts/utils/files.js";
 
 const CLI_PATH = fileURLToPath(new URL("../../flow.js", import.meta.url));
 

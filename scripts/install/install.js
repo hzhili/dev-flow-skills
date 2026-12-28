@@ -1,12 +1,12 @@
 import path from "node:path";
 
+import { loadSkillBundle } from "./bundle.js";
 import {
   PLATFORMS,
   ROOT,
   cursorEntryName,
   defaultDirectory,
   expandDestination,
-  loadSkillBundle,
   renderCursorCommand,
   validateSkillSelection,
 } from "./entries.js";
@@ -28,19 +28,16 @@ export function installSkills(options = {}) {
     : path.resolve(
         defaultDirectory(platform, { env: options.env, home: options.home }),
       );
-  const bundles = names.map((name) => ({
-    bundle: loadSkillBundle(root, name),
-    name,
-  }));
+  const bundles = names.map((name) => loadSkillBundle(root, name));
 
   if (platform === "cursor") {
     let changes = 0;
-    for (const name of names) {
+    for (const bundle of bundles) {
       if (
         publishMarkedFile(
           destination,
-          cursorEntryName(name),
-          renderCursorCommand(root, name),
+          cursorEntryName(bundle.name),
+          renderCursorCommand(root, bundle),
         )
       ) {
         changes += 1;
@@ -50,8 +47,8 @@ export function installSkills(options = {}) {
   }
 
   let changes = 0;
-  for (const { bundle, name } of bundles) {
-    const target = path.join(destination, name);
+  for (const bundle of bundles) {
+    const target = path.join(destination, bundle.name);
     if (!isManagedDirectoryCurrent(target, bundle.files, bundle.manifest)) {
       replaceManagedDirectory({
         sourceDirectory: bundle.directory,

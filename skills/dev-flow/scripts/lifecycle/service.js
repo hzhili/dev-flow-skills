@@ -13,7 +13,7 @@ import {
   reopen,
   restoreApproval,
 } from "./actions.js";
-import { record, summary } from "./model.js";
+import { record, STAGES, summary } from "./model.js";
 import { load, locate, save, scan } from "./store.js";
 
 export const READ_ONLY = Object.freeze(
@@ -82,6 +82,11 @@ export async function runLocked(root, args) {
 
   let folder = locate(folders, args.number);
   const change = load(folder);
+  if (args.expectedStage && change.stage !== args.expectedStage) {
+    throw new Error(
+      `当前阶段为 ${STAGES[change.stage]}，无法从 ${STAGES[args.expectedStage]} 恢复。请用 status 查看检查点。`,
+    );
+  }
   if (command === "history") return change.history;
   if (command === "check") {
     const { validate } = await import("../validation/documents.js");

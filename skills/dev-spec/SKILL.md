@@ -6,6 +6,4 @@ disable-model-invocation: true
 
 # 规格编写
 
-按单阶段模式执行 `03-specification`。先核对已有需求编号、当前检查点与前置条件，读取 `references/stages/03-specification.md`。完成阶段产物后保存接续位置并停止。
-
-先读 `references/core/orchestrator.md` 与 `references/core/state.md`。所有 `references/`、`templates/` 与 `scripts/` 路径均相对本 Skill 目录解析。操作业务项目前，将本 `SKILL.md` 所在目录解析为绝对路径，再运行 `node "<本 Skill 目录>/scripts/flow.mjs" --project "<业务项目根目录>" ...`。遵守项目开发规范。
+读取同级 [dev-flow](../dev-flow/SKILL.md)，把用户的调用交给其中的 `spec` 操作，沿用用户提供的编号、资料和意图。若核心入口缺失，提示用户将 `dev-flow` 与 `dev-spec` 安装到同一 Skill 目录。

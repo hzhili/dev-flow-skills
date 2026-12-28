@@ -3,17 +3,18 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { hashFile, listFiles, readJson, toPosix } from "./file-tree.js";
+import { toPosix } from "./file-tree.js";
 
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 export const PACKAGE_NAME = "@hzhili/dev-flow-skills";
 export const PACKAGE_VERSION = "1.0.0";
 
+export const CORE_SKILL = "dev-flow";
 export const SKILL_NAMES = Object.freeze([
+  CORE_SKILL,
   "dev-archive",
   "dev-discovery",
-  "dev-flow",
   "dev-plan",
   "dev-proposal",
   "dev-retro",
@@ -23,8 +24,6 @@ export const SKILL_NAMES = Object.freeze([
 ]);
 
 export const PLATFORMS = Object.freeze(["codex", "claude-code", "cursor"]);
-
-const MANIFEST_NAME = ".dev-flow-manifest.json";
 
 function sourceSkillDirectory(root, name) {
   return path.join(root, "skills", name);
@@ -68,7 +67,7 @@ export function validateCanonicalSkill(root, name) {
     throw new Error(`${name} 缺少 SKILL.md 或 agents/openai.yaml`);
   }
   const skillText = readFileSync(skillPath, "utf8");
-  parseFrontmatter(skillText, name);
+  const { body } = parseFrontmatter(skillText, name);
   const policy = readFileSync(policyPath, "utf8");
   if (!/^\s*allow_implicit_invocation:\s*false\s*$/m.test(policy)) {
     throw new Error(`${name} 的 agents/openai.yaml 未禁止隐式调用`);
@@ -76,9 +75,7 @@ export function validateCanonicalSkill(root, name) {
   return {
     directory,
     name,
-    policy,
-    skillPath,
-    skillText,
+    body,
   };
 }
 
@@ -91,7 +88,7 @@ export function validateSkillSelection(selection = []) {
   if (unknown.length > 0) {
     throw new Error(`未知 Skill：${unknown.join("、")}`);
   }
-  return requested.sort();
+  return [CORE_SKILL, ...requested.filter((name) => name !== CORE_SKILL).sort()];
 }
 
 export function defaultDirectory(platform, options = {}) {
@@ -124,57 +121,11 @@ export function cursorEntryName(name) {
   return `${name}.md`;
 }
 
-export function loadSkillBundle(root, name) {
-  validateCanonicalSkill(root, name);
-  const directory = sourceSkillDirectory(root, name);
-  const manifestPath = path.join(directory, MANIFEST_NAME);
-  if (!existsSync(manifestPath)) {
-    throw new Error(`${name} 尚未构建，请先运行 npm run build`);
-  }
-  const manifest = readJson(manifestPath);
-  if (
-    manifest.format !== 1 ||
-    manifest.package !== PACKAGE_NAME ||
-    manifest.version !== PACKAGE_VERSION ||
-    manifest.skill !== name ||
-    !manifest.files ||
-    typeof manifest.files !== "object"
-  ) {
-    throw new Error(`${name} 的构建清单格式有误`);
-  }
-  const actual = listFiles(directory).filter(
-    (relative) => relative !== MANIFEST_NAME,
-  );
-  const expected = Object.keys(manifest.files).sort();
-  if (
-    actual.length !== expected.length ||
-    actual.some((value, index) => value !== expected[index])
-  ) {
-    throw new Error(`${name} 的构建产物与清单不一致，请重新运行 npm run build`);
-  }
-  const files = new Map();
-  for (const relative of expected) {
-    const target = path.join(directory, ...relative.split("/"));
-    const digest = hashFile(target);
-    if (digest !== manifest.files[relative]) {
-      throw new Error(`${name}/${relative} 已改动，请重新运行 npm run build`);
-    }
-    files.set(relative, digest);
-  }
-  return {
-    directory,
-    files,
-    manifest,
-    manifestPath,
-  };
-}
+export function renderCursorCommand(root, skill) {
+  const source = toPosix(path.resolve(skill.directory, "SKILL.md"));
+  const core = toPosix(path.resolve(sourceSkillDirectory(root, CORE_SKILL)));
+  return `仅在用户显式调用本命令时执行。以下说明中的入口文件为 \`${source}\`，核心目录为 \`${core}\`。请从该入口文件解析相对路径。
 
-export function renderCursorCommand(root, name) {
-  const skill = validateCanonicalSkill(root, name);
-  const { body } = parseFrontmatter(skill.skillText, name);
-  const skillDirectory = toPosix(path.resolve(skill.directory));
-  return `${body.trimEnd()}
-
-本命令对应的自包含 Skill 目录为 \`${skillDirectory}\`。上文提到的 \`references/\`、\`templates/\` 与 \`scripts/\` 都相对该目录解析。仅在本命令被用户显式调用时执行。
+${skill.body.trimEnd()}
 `;
 }

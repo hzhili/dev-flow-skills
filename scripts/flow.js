@@ -3,6 +3,4 @@
  * 工作流命令入口。
  */
 
-import { main } from "./routes/cli.js";
-
-process.exitCode = await main();
+import "../skills/dev-flow/scripts/flow.js";

@@ -3,19 +3,10 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { buildSkills } from "./bundle.js";
-import { PACKAGE_NAME, PACKAGE_VERSION, ROOT, SKILL_NAMES } from "./entries.js";
-import { readJson } from "./file-tree.js";
+import { PACKAGE_NAME, PACKAGE_VERSION, ROOT } from "./entries.js";
+import { listFiles, readJson } from "./file-tree.js";
 
-const REQUIRED_DIRECTORIES = [
-  "skills",
-  "core",
-  "stages",
-  "templates",
-  "checklists",
-  "agents",
-  "preferences",
-  "scripts",
-];
+const REQUIRED_DIRECTORIES = ["skills", "adapters", "scripts"];
 
 export function validatePackage(root = ROOT) {
   const metadata = readJson(path.join(root, "package.json"));
@@ -44,58 +35,23 @@ export function validatePackage(root = ROOT) {
   }
 }
 
-export function validatePackedFiles(files) {
-  const names = files.map((file) => file.path);
-  for (const file of ["package.json", "README.md"]) {
-    if (!names.includes(file)) {
+export function validatePackedFiles(files, root = ROOT) {
+  const names = new Set(files.map((file) => file.path));
+  const expectedFiles = [
+    "package.json",
+    "README.md",
+    "scripts/flow.js",
+    "scripts/install/cli.js",
+    ...listFiles(path.join(root, "skills")).map((name) => `skills/${name}`),
+  ];
+  for (const file of expectedFiles) {
+    if (!names.has(file)) {
       throw new Error(`npm 包缺少 ${file}`);
     }
   }
   for (const directory of REQUIRED_DIRECTORIES) {
-    if (!names.some((name) => name.startsWith(`${directory}/`))) {
+    if (!files.some((file) => file.path.startsWith(`${directory}/`))) {
       throw new Error(`npm 包缺少 ${directory}/ 内容`);
-    }
-  }
-  for (const skill of SKILL_NAMES) {
-    for (const relative of [
-      "SKILL.md",
-      "agents/openai.yaml",
-      ".dev-flow-manifest.json",
-    ]) {
-      const expected = `skills/${skill}/${relative}`;
-      if (!names.includes(expected)) {
-        throw new Error(`npm 包缺少 ${expected}`);
-      }
-    }
-    for (const relative of ["scripts/flow.mjs", "scripts/package.json"]) {
-      const expected = `skills/${skill}/${relative}`;
-      if (!names.includes(expected)) {
-        throw new Error(`npm 包缺少 ${expected}`);
-      }
-    }
-    if (
-      names.some((name) => name.startsWith(`skills/${skill}/scripts/install/`))
-    ) {
-      throw new Error(`${skill} 误包含安装脚本`);
-    }
-    if (
-      names.some(
-        (name) =>
-          name.startsWith(`skills/${skill}/scripts/`) && name.endsWith(".py"),
-      )
-    ) {
-      throw new Error(`${skill} 仍包含 Python 运行文件`);
-    }
-    if (
-      names.some(
-        (name) =>
-          name.startsWith(`skills/${skill}/scripts/`) &&
-          (name.includes("/tests/") ||
-            name.includes("/__tests__/") ||
-            name.includes("/test/")),
-      )
-    ) {
-      throw new Error(`${skill} 误包含测试文件`);
     }
   }
 }
@@ -103,7 +59,7 @@ export function validatePackedFiles(files) {
 export function packPackage(options = {}) {
   const root = options.root ?? ROOT;
   validatePackage(root);
-  buildSkills({ check: true, root });
+  buildSkills({ root });
   const npmCli = path.join(
     path.dirname(process.execPath),
     "node_modules",
@@ -130,14 +86,13 @@ export function packPackage(options = {}) {
     shell: !existsSync(npmCli) && process.platform === "win32",
     stdio: ["ignore", "pipe", "inherit"],
   });
-  const result = JSON.parse(output);
-  if (
-    !Array.isArray(result) ||
-    result.length !== 1 ||
-    !Array.isArray(result[0].files)
-  ) {
+  const parsed = JSON.parse(output);
+  const result = Array.isArray(parsed)
+    ? parsed.length === 1 && parsed[0]
+    : parsed?.[PACKAGE_NAME];
+  if (!Array.isArray(result?.files)) {
     throw new Error("npm pack 未返回预期的 JSON");
   }
-  validatePackedFiles(result[0].files);
-  return result[0];
+  validatePackedFiles(result.files, root);
+  return result;
 }

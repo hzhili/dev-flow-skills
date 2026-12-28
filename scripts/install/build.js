@@ -22,11 +22,11 @@ function parseBuildArguments(argv) {
 function printHelp() {
   console.log(`用法：node scripts/install/build.js [选项]
 
-默认从顶层权威源重建全部 9 个自包含 Skill。
+检查 dev-flow 的共享资源和八个快捷入口。
 
 选项：
-  --skill <name>  仅构建指定 Skill，可重复或使用逗号分隔
-  --check         只检查构建产物是否与权威源一致
+  --skill <name>  检查指定入口及核心，可重复或使用逗号分隔
+  --check         兼容旧命令，默认执行相同检查
   -q, --quiet     不输出成功结果
   -h, --help      显示帮助`);
 }
@@ -40,10 +40,9 @@ export async function main(argv = process.argv.slice(2)) {
   const names = values.skill
     .flatMap((value) => value.split(","))
     .filter(Boolean);
-  const built = buildSkills({ check: values.check, names });
+  const checked = buildSkills({ names });
   if (!values.quiet) {
-    const action = values.check ? "检查通过" : "构建完成";
-    console.log(`${action}：${built.join("、")}`);
+    console.log(`检查通过：${checked.join("、")}`);
   }
   return 0;
 }

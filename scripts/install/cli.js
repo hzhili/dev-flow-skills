@@ -17,6 +17,7 @@ function printHelp() {
   dev-flow-install pack [--write]
 
 可选 Skill：
+  指定快捷入口时会自动包含核心 dev-flow。
   ${SKILL_NAMES.join("、")}`);
 }
 

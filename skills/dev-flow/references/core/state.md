@@ -1,6 +1,6 @@
 # 检查点与断点恢复
 
-每个 Skill 自带 `scripts/flow.mjs` 与运行依赖。将当前入口所在的 Skill 目录记为 `SKILL_DIR`，用 Node.js 22.20 或更新版本运行。完整命令如 `node "<SKILL_DIR>/scripts/flow.mjs" --project "<业务项目根目录>" status 003`。下文省略脚本和项目路径。以命令返回的 `directory` 定位本次需求，`rev` 是刚保存的版本。每个变更命令用最新版本号，下面的 003、12、13 均为示例。
+所有入口共用 `dev-flow/scripts/flow.mjs`。将核心 `dev-flow` 的绝对目录记为 `SKILL_DIR`，用 Node.js 22.20 或更新版本运行。完整命令如 `node "<SKILL_DIR>/scripts/flow.mjs" --project "<业务项目根目录>" status 003`。下文省略脚本和项目路径。以命令返回的 `directory` 定位本次需求，`rev` 是刚保存的版本。每个变更命令用最新版本号，下面的 003、12、13 均为示例。
 
 ## 每次写入
 

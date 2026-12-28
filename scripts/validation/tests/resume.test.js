@@ -7,8 +7,14 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { execute, parseArgs } from "../../routes/cli.js";
-import { readText, writeText } from "../../utils/files.js";
+import {
+  execute,
+  parseArgs,
+} from "../../../skills/dev-flow/scripts/routes/cli.js";
+import {
+  readText,
+  writeText,
+} from "../../../skills/dev-flow/scripts/utils/files.js";
 
 const FLOW_PATH = fileURLToPath(new URL("../../flow.js", import.meta.url));
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -74,6 +80,58 @@ describe("跨进程恢复与证据失效", () => {
 
   afterEach(async () => {
     await rm(project, { recursive: true, force: true });
+  });
+
+  test("阶段子命令按对应阶段创建单阶段需求", () => {
+    const stages = {
+      discovery: "discovery",
+      proposal: "proposal",
+      spec: "specification",
+      plan: "planning",
+      tdd: "implementation",
+      review: "review",
+      retro: "retrospective",
+    };
+    for (const [command, stage] of Object.entries(stages)) {
+      const started = runCli(command, "筛选导出", "--slug", command);
+      assert.equal(started.stage, stage);
+      assert.equal(started.mode, "single");
+      assert.equal(started.title, "筛选导出");
+    }
+  });
+
+  test("阶段子命令拒绝跨阶段接续，同阶段恢复原需求及待核实动作", async () => {
+    await flow(
+      "start",
+      "筛选导出",
+      "--slug",
+      "export",
+      "--stage",
+      "specification",
+    );
+    await flow(
+      "checkpoint",
+      "001",
+      "--rev",
+      "1",
+      "--step",
+      "SPEC-002",
+      "--intent",
+      "写入导出权限规则",
+      "--next",
+      "核对导出权限范围",
+    );
+    const paused = await flow("pause", "001");
+    await assert.rejects(() => flow("plan", "001"), /阶段|规格编写/u);
+    assert.deepEqual(await flow("status", "001"), paused);
+
+    const restored = runCli("spec", "001");
+    assert.equal(restored.status, "running");
+    assert.equal(restored.mode, "single");
+    for (const key of ["directory", "stage", "step", "pending", "next_action"]) {
+      assert.equal(restored[key], paused[key]);
+    }
+    assert.deepEqual(await flow("list"), [restored]);
   });
 
   test("未暂停时可在新进程恢复并重建派生视图", () => {
@@ -352,7 +410,7 @@ describe("跨进程恢复与证据失效", () => {
     );
   });
 
-  test("npm 包独立安装副本可安装并运行内置工作流", async () => {
+  test("npm 包与安装副本只保留一份公共资源，按需安装自动包含核心", async () => {
     const sandbox = await mkdtemp(path.join(tmpdir(), "dev-flow-package-"));
     const packDirectory = path.join(sandbox, "pack");
     const applicationDirectory = path.join(sandbox, "application");
@@ -441,21 +499,22 @@ describe("跨进程恢复与证据失效", () => {
       );
       assert.equal(fs.existsSync(installer), true);
 
-      const installedCopy = spawnSync(
-        process.execPath,
-        [installer, "codex", "--dest", installedSkills],
-        {
-          cwd: sandbox,
-          encoding: "utf8",
-          env: npmEnvironment,
-        },
-      );
-      assert.equal(
-        installedCopy.status,
-        0,
-        `独立 Skill 安装失败：${installedCopy.stderr}`,
-      );
+      function install(...args) {
+        const result = spawnSync(
+          process.execPath,
+          [installer, "codex", "--dest", installedSkills, ...args],
+          { cwd: sandbox, encoding: "utf8", env: npmEnvironment },
+        );
+        assert.equal(result.status, 0, `Skill 安装失败：${result.stderr}`);
+      }
+
+      install("--skill", "dev-spec");
       assert.deepEqual(fs.readdirSync(installedSkills).sort(), [
+        "dev-flow",
+        "dev-spec",
+      ]);
+      install();
+      const skillNames = [
         "dev-archive",
         "dev-discovery",
         "dev-flow",
@@ -465,7 +524,29 @@ describe("跨进程恢复与证据失效", () => {
         "dev-review",
         "dev-spec",
         "dev-tdd",
-      ]);
+      ];
+      const packagedSkills = path.join(packageDirectory, "skills");
+      for (const directory of [packagedSkills, installedSkills]) {
+        assert.deepEqual(fs.readdirSync(directory).sort(), skillNames);
+        for (const file of [
+          "scripts/flow.mjs",
+          "references/core/state.md",
+          "templates/spec.md",
+        ]) {
+          assert.ok(fs.statSync(path.join(directory, "dev-flow", file)).isFile());
+        }
+        for (const name of skillNames) {
+          if (name === "dev-flow") continue;
+          const skill = path.join(directory, name);
+          const entries = fs
+            .readdirSync(skill)
+            .filter((file) => file !== ".dev-flow-manifest.json");
+          assert.deepEqual(entries.sort(), ["SKILL.md", "agents"]);
+          assert.deepEqual(fs.readdirSync(path.join(skill, "agents")), [
+            "openai.yaml",
+          ]);
+        }
+      }
 
       const installedFlow = path.join(
         installedSkills,

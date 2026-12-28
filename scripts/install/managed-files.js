@@ -4,7 +4,6 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  renameSync,
   statSync,
 } from "node:fs";
 import path from "node:path";
@@ -19,6 +18,7 @@ import {
   listFiles,
   readJson,
   removePath,
+  renamePath,
   serializeJson,
   sha256,
   temporarySibling,
@@ -89,7 +89,7 @@ function readManifest(target) {
     manifest.format !== 1 ||
     manifest.package !== PACKAGE_NAME ||
     manifest.version !== PACKAGE_VERSION ||
-    typeof manifest.skill !== "string" ||
+    manifest.skill !== path.basename(target) ||
     !manifest.files ||
     typeof manifest.files !== "object"
   ) {
@@ -192,16 +192,16 @@ export function replaceManagedDirectory({
     atomicWrite(path.join(stage, MANIFEST_NAME), serializeJson(manifest));
 
     if (existsSync(target)) {
-      renameSync(target, backup);
+      renamePath(target, backup);
       movedExisting = true;
     }
-    renameSync(stage, target);
+    renamePath(stage, target);
     removePath(backup);
     return true;
   } catch (error) {
     removePath(stage);
     if (movedExisting && existsSync(backup) && !existsSync(target)) {
-      renameSync(backup, target);
+      renamePath(backup, target);
     }
     throw error;
   }

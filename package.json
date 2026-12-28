@@ -24,12 +24,7 @@
   },
   "files": [
     "skills",
-    "core",
-    "stages",
-    "templates",
-    "checklists",
-    "agents",
-    "preferences",
+    "adapters",
     "scripts",
     "package.json",
     "README.md"

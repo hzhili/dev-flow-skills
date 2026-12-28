@@ -8,6 +8,16 @@ import { execute } from "../lifecycle/service.js";
 export { execute };
 
 const MODES = new Set(["full", "single"]);
+const STAGE_COMMANDS = new Map([
+  ["discovery", "discovery"],
+  ["proposal", "proposal"],
+  ["spec", "specification"],
+  ["plan", "planning"],
+  ["tdd", "implementation"],
+  ["review", "review"],
+  ["retro", "retrospective"],
+]);
+const STAGE_OPTIONS = new Set(["--slug"]);
 const VALUE_OPTIONS = new Set([
   "--project",
   "--slug",
@@ -71,6 +81,8 @@ const HELP = `用法：node scripts/flow.js [--project 项目目录] <命令> [�
 
 命令：
   start <标题> --slug <英文标识> [--stage <阶段>] [--mode full|single]
+  discovery|proposal|spec|plan|tdd|review|retro <标题> --slug <英文标识>
+  discovery|proposal|spec|plan|tdd|review|retro <需求编号>
   list
   status|history|check|resume|pause|exit|archive [需求编号]
   checkpoint <编号> --rev <版本> --next <下一步> (--intent <意图> | --result <结果>)
@@ -120,8 +132,7 @@ function rejectExtraPositionals(command, positionals, allowed) {
   }
 }
 
-function validateOptions(command, optionNames) {
-  const allowed = COMMAND_OPTIONS[command];
+function validateOptions(command, optionNames, allowed) {
   for (const name of optionNames) {
     if (name === "--project") continue;
     if (!allowed.has(name)) throw new Error(`${command} 不支持参数 ${name}`);
@@ -175,12 +186,34 @@ export function parseArgs(argv) {
 
   if (help) return { help: true, command };
   if (!command) throw new Error("请指定命令，使用 --help 查看用法");
+  const stage = STAGE_COMMANDS.get(command);
+  const project = options["--project"] ?? process.cwd();
+  if (stage) {
+    validateOptions(command, optionNames, STAGE_OPTIONS);
+    rejectExtraPositionals(command, positionals, 1);
+    if (optionNames.has("--slug")) {
+      return {
+        project,
+        command: "start",
+        title: requireNonempty(positionals[0], "标题"),
+        slug: options["--slug"],
+        stage,
+        mode: "single",
+      };
+    }
+    return {
+      project,
+      command: "resume",
+      number: requireNonempty(positionals[0], "需求编号"),
+      expectedStage: stage,
+      mode: "single",
+    };
+  }
   if (!Object.prototype.hasOwnProperty.call(COMMAND_OPTIONS, command)) {
     throw new Error(`未知命令：${command}`);
   }
 
-  validateOptions(command, optionNames);
-  const project = options["--project"] ?? process.cwd();
+  validateOptions(command, optionNames, COMMAND_OPTIONS[command]);
   const args = { project, command };
   const option = (name) => options[name];
 
